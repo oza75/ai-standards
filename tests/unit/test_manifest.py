@@ -29,15 +29,26 @@ def test_manifest_lists_all_layer_files() -> None:
 def test_manifest_lists_all_content_files() -> None:
     m = load_manifest(MANIFEST_PATH)
     for expected in (
-        "content/skills/plan-task/SKILL.md",
-        "content/skills/review/SKILL.md",
+        # base skills
+        "content/skills/read-docs/SKILL.md",
         "content/skills/test-driven-development/SKILL.md",
-        "content/skills/reviewer-loop/SKILL.md",
         "content/skills/verification-before-completion/SKILL.md",
         "content/skills/systematic-debugging/SKILL.md",
-        "content/skills/implement-story/SKILL.md",
-        "content/claude/agents/reviewer.md",
-        "content/copilot/agents/reviewer.agent.md",
+        # workflow-a skills + agents
+        "content/workflow-a/skills/plan-task/SKILL.md",
+        "content/workflow-a/skills/implement-story/SKILL.md",
+        "content/workflow-a/skills/review/SKILL.md",
+        "content/workflow-a/skills/reviewer-loop/SKILL.md",
+        "content/workflow-a/agents/claude/reviewer.md",
+        "content/workflow-a/agents/copilot/reviewer.agent.md",
+        "content/workflow-a/universal.md",
+        # workflow-b skills + agents
+        "content/workflow-b/skills/gather-knowledge/SKILL.md",
+        "content/workflow-b/skills/co-design/SKILL.md",
+        "content/workflow-b/skills/implement-spec/SKILL.md",
+        "content/workflow-b/agents/claude/conformance-reviewer.md",
+        "content/workflow-b/agents/copilot/conformance-reviewer.agent.md",
+        "content/workflow-b/universal.md",
     ):
         assert expected in m.files, f"manifest missing: {expected}"
 

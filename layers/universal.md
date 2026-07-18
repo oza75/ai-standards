@@ -139,36 +139,20 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
 - **Branch:** `<type>/<story-code>-<short-name>`, one branch per story, merged to `main`
   when the story is done.
 
-## Workflow
+## Workflows
 
-The workflow is a **loop**, run in **two phases**. Each phase has an entry skill the
-tool invokes automatically — you do not run the steps by hand. Neither phase is a
-straight line: each repeats until it converges.
+Every task runs inside one of two workflows. **Workflow B is the default** — use
+it unless the user asks for workflow A; if it is unclear which they want, ask.
 
-**Planning phase — loop until the story set converges.** Driven by `plan-task`:
-propose the story set → `reviewer-loop` challenges the decomposition → revise →
-re-review, repeating until no CRITICAL/MAJOR remains. Only then write the story files,
-and run `reviewer-loop` once more on what was written. No code is written until this
-converges.
+- **Workflow B — design-first (default).** You gather the knowledge, the user
+  owns the architecture, and you fill the agreed structure:
+  `gather-knowledge` → `co-design` → `implement-spec`. Full process:
+  **`.ai-standards/workflow-b.md`**.
+- **Workflow A — story-driven.** The task is decomposed into reviewer-converged
+  user stories and built test-first, AI-driven: `plan-task` → `implement-story`.
+  Full process: **`.ai-standards/workflow-a.md`**.
 
-**Coding phase — loop per story until done.** Driven by `implement-story`, which takes
-one story at a time in dependency order through: `test-driven-development` (red → green →
-refactor, one unit at a time, itself a loop) → `verification-before-completion` (the full
-gate green, with the behaviour observed) → `reviewer-loop` (repeat until no
-CRITICAL/MAJOR) → commit → next story.
-
-`systematic-debugging` is invoked whenever a test fails for a non-obvious reason — root
-cause before any fix.
-
-| Phase | Entry skill | Loops until |
-|-------|-------------|-------------|
-| Plan | `plan-task` | story set has no CRITICAL/MAJOR |
-| Code (per story) | `implement-story` (nests `test-driven-development` → `verification-before-completion` → `reviewer-loop`) | gate green and review converged |
-| Debug (as needed) | `systematic-debugging` | root cause found, regression test passes |
-
-`plan-task` plans only and hands off to `implement-story` to build. `review` runs a
-single pass; `reviewer-loop` runs it to convergence. `read-docs` is **cross-cutting** —
-not a phase but a discipline invoked throughout: before planning an approach, before
-writing each call against a dependency, while reviewing for unverified APIs, and while
-debugging a library that behaves unexpectedly. Consult current docs (Context7) rather than
-memory at every point a decision touches an external dependency.
+Read the active workflow's file for how it runs. Four **base skills** are shared
+by both — `read-docs` (current, version-correct docs before deciding, via
+Context7), `test-driven-development`, `verification-before-completion`, and
+`systematic-debugging` (root cause before any fix).

@@ -21,6 +21,11 @@ _REVIEWER_AGENT = (
     "---\nname: reviewer\ntools: Read, Grep, Glob, Bash\n"
     "model: claude-opus-4-8\nskills: review\n---\n\n# reviewer\n"
 )
+_CONFORMANCE_AGENT = "---\nname: conformance-reviewer\n---\n\n# c\n"
+_AGENTS = {
+    "workflow-a/reviewer.md": _REVIEWER_AGENT,
+    "workflow-b/conformance-reviewer.md": _CONFORMANCE_AGENT,
+}
 
 
 def test_does_not_write_agents_md() -> None:
@@ -153,7 +158,7 @@ def test_returns_claude_local_and_skill_paths() -> None:
             assert f".claude/skills/{name}/SKILL.md" in result
 
 
-def test_deploys_reviewer_subagent() -> None:
+def test_deploys_workflow_namespaced_agents() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         project_dir = Path(tmp)
 
@@ -161,15 +166,22 @@ def test_deploys_reviewer_subagent() -> None:
             project_dir,
             {"universal": _UNIVERSAL},
             _SKILLS,
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
         )
 
-        agent = project_dir / ".claude" / "agents" / "reviewer.md"
+        agent = project_dir / ".claude" / "agents" / "workflow-a" / "reviewer.md"
         assert agent.exists()
         assert agent.read_text(encoding="utf-8") == _REVIEWER_AGENT
+        assert (
+            project_dir
+            / ".claude"
+            / "agents"
+            / "workflow-b"
+            / "conformance-reviewer.md"
+        ).exists()
 
 
-def test_reviewer_subagent_in_return_paths() -> None:
+def test_agents_in_return_paths() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         project_dir = Path(tmp)
 
@@ -177,10 +189,11 @@ def test_reviewer_subagent_in_return_paths() -> None:
             project_dir,
             {"universal": _UNIVERSAL},
             _SKILLS,
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
         )
 
-        assert ".claude/agents/reviewer.md" in result
+        assert ".claude/agents/workflow-a/reviewer.md" in result
+        assert ".claude/agents/workflow-b/conformance-reviewer.md" in result
 
 
 def test_no_reviewer_subagent_when_omitted() -> None:
