@@ -10,6 +10,8 @@ _UNIVERSAL = "# Universal\n\nUniversal coding standards.\n"
 _REVIEWER_AGENT = (
     "---\nname: reviewer\ntools:\n  - read\n  - search\n---\n\n# Reviewer\n"
 )
+_AGENTS = {"workflow-a/reviewer.agent.md": _REVIEWER_AGENT}
+_REVIEWER_REL = ".github/agents/workflow-a/reviewer.agent.md"
 _SKILLS = {
     "review": {
         "SKILL.md": (
@@ -32,7 +34,7 @@ def test_creates_copilot_instructions() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
@@ -46,7 +48,7 @@ def test_copilot_instructions_has_universal_content() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
@@ -63,11 +65,11 @@ def test_creates_reviewer_agent() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
-        assert (project_dir / ".github" / "agents" / "reviewer.agent.md").exists()
+        assert (project_dir / _REVIEWER_REL).exists()
 
 
 def test_reviewer_agent_tools_are_verified_list() -> None:
@@ -77,13 +79,11 @@ def test_reviewer_agent_tools_are_verified_list() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
-        text = (project_dir / ".github" / "agents" / "reviewer.agent.md").read_text(
-            encoding="utf-8"
-        )
+        text = (project_dir / _REVIEWER_REL).read_text(encoding="utf-8")
         _, fm_text, _ = text.split("---", 2)
         fm = yaml.safe_load(fm_text)
         assert fm["tools"] == REVIEWER_AGENT_TOOLS
@@ -96,13 +96,11 @@ def test_reviewer_agent_has_persona_body() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
-        text = (project_dir / ".github" / "agents" / "reviewer.agent.md").read_text(
-            encoding="utf-8"
-        )
+        text = (project_dir / _REVIEWER_REL).read_text(encoding="utf-8")
         _, _, body = text.split("---", 2)
         assert body.strip()
 
@@ -114,7 +112,7 @@ def test_deploys_all_skills() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
@@ -131,7 +129,7 @@ def test_skill_content_matches() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
@@ -150,7 +148,7 @@ def test_deploys_supporting_files() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
@@ -170,7 +168,7 @@ def test_deploys_context7_mcp_config() -> None:
         result = CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
@@ -191,7 +189,7 @@ def test_gitignore_not_touched() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
@@ -205,19 +203,19 @@ def test_rerun_overwrites_cleanly() -> None:
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
         paths = [
             project_dir / ".github" / "copilot-instructions.md",
-            project_dir / ".github" / "agents" / "reviewer.agent.md",
+            project_dir / ".github" / "agents" / "workflow-a" / "reviewer.agent.md",
         ] + [project_dir / ".github" / "skills" / name / "SKILL.md" for name in _SKILLS]
         first = {str(p): p.read_bytes() for p in paths}
 
         CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
@@ -232,11 +230,11 @@ def test_returns_written_paths() -> None:
         result = CopilotAdapter.run(
             project_dir,
             layers={"universal": _UNIVERSAL},
-            reviewer_agent=_REVIEWER_AGENT,
+            agents=_AGENTS,
             skills=_SKILLS,
         )
 
         assert ".github/copilot-instructions.md" in result
-        assert ".github/agents/reviewer.agent.md" in result
+        assert _REVIEWER_REL in result
         for name in _SKILLS:
             assert f".github/skills/{name}/SKILL.md" in result

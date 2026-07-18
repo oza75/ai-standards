@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import typer
 
+from ai_standards import receipt
 from ai_standards.commands.sync import run
 
 REPO_ROOT = Path(__file__).parent.parent.parent
@@ -41,6 +42,34 @@ def test_sync_not_installed_error(capsys: pytest.CaptureFixture[str]) -> None:
         assert exc_info.value.exit_code == 1
         captured = capsys.readouterr()
         assert "ai-standards install" in captured.err
+
+
+def test_sync_migrates_old_flat_layout_and_writes_receipt() -> None:
+    """A pre-receipt project has its old flat skill layout reconciled away."""
+    with tempfile.TemporaryDirectory() as tmp:
+        project_dir = Path(tmp)
+
+        # Simulate an old deployment: a flat skill path (in DEFAULT_DEPLOYED),
+        # no receipt on disk.
+        old_flat = project_dir / ".claude" / "skills" / "plan-task" / "SKILL.md"
+        old_flat.parent.mkdir(parents=True, exist_ok=True)
+        old_flat.write_text("stale flat skill", encoding="utf-8")
+        assert ".claude/skills/plan-task/SKILL.md" in receipt.DEFAULT_DEPLOYED
+        assert not (project_dir / receipt.RECEIPT_REL).exists()
+
+        run(project_dir, STORE_DIR, MANIFEST_PATH)
+
+        # The old flat path is gone; the new workflow-namespaced path is deployed.
+        assert not old_flat.exists()
+        assert (
+            project_dir / ".claude" / "skills" / "workflow-a" / "plan-task" / "SKILL.md"
+        ).exists()
+
+        # A receipt now records what was deployed.
+        assert (project_dir / receipt.RECEIPT_REL).exists()
+        recorded = receipt.load_deployed(project_dir)
+        assert ".claude/skills/workflow-a/plan-task/SKILL.md" in recorded
+        assert ".claude/skills/plan-task/SKILL.md" not in recorded
 
 
 def test_sync_does_not_touch_gitignore() -> None:

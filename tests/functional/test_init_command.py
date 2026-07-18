@@ -14,52 +14,76 @@ REPO_ROOT = Path(__file__).parent.parent.parent
 STORE_DIR = REPO_ROOT
 MANIFEST_PATH = REPO_ROOT / "layers" / "manifest.json"
 
-_SKILL_NAMES = [
-    "plan-task",
-    "implement-story",
-    "read-docs",
-    "review",
-    "test-driven-development",
-    "reviewer-loop",
-    "verification-before-completion",
-    "systematic-debugging",
-]
+_WORKFLOWS = ("workflow-a", "workflow-b")
 
-# Supporting (progressive-disclosure) files per skill, relative to the skill dir.
-# These deploy to Claude Code and Cursor but NOT to Copilot (single .prompt.md).
-_SUPPORTING_FILES = {
-    "plan-task": ["references/story-templates.md"],
-    "test-driven-development": ["testing-anti-patterns.md"],
-    "systematic-debugging": ["root-cause-tracing.md", "defense-in-depth.md"],
-}
 
-# Every file within each skill, relative to the skill dir (SKILL.md + supporting).
-_SKILL_INNER = {
-    name: ["SKILL.md", *_SUPPORTING_FILES.get(name, [])] for name in _SKILL_NAMES
-}
+def _manifest_files() -> list[str]:
+    files = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["files"]
+    return [str(f) for f in files]
+
+
+def _skill_deploy_map() -> dict[str, list[str]]:
+    """{deploy_name: [inner path, ...]} mirroring how the store groups skills.
+
+    Base skills (content/skills/<name>/…) keep their bare name; workflow skills
+    (content/<workflow>/skills/<name>/…) are namespaced as ``<workflow>/<name>``.
+    """
+    result: dict[str, list[str]] = {}
+    for rel in _manifest_files():
+        parts = rel.split("/")
+        if len(parts) >= 4 and parts[:2] == ["content", "skills"]:
+            deploy, inner = parts[2], "/".join(parts[3:])
+        elif (
+            len(parts) >= 5
+            and parts[0] == "content"
+            and parts[1] in _WORKFLOWS
+            and parts[2] == "skills"
+        ):
+            deploy, inner = f"{parts[1]}/{parts[3]}", "/".join(parts[4:])
+        else:
+            continue
+        result.setdefault(deploy, []).append(inner)
+    return result
+
+
+# {deploy_name: [inner, ...]} — the exact per-skill file layout to deploy.
+_SKILL_DEPLOY = _skill_deploy_map()
+
+# Agents deploy namespaced by workflow: content/<wf>/agents/<tool>/<file>
+# → .claude/agents/<wf>/<file> and .github/agents/<wf>/<file>.
+_CLAUDE_AGENTS = [".claude/agents/workflow-a/reviewer.md"]
+_COPILOT_AGENTS = [".github/agents/workflow-a/reviewer.agent.md"]
 
 # MCP config files (Context7) — one per tool, different paths/keys
 _MCP_FILES = [".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json"]
 
+# Per-workflow process docs written under .ai-standards/ by SharedAdapter.
+_WORKFLOW_UNIVERSALS = [f".ai-standards/{wf}.md" for wf in _WORKFLOWS]
+
+
+def _skill_paths(root: str) -> list[str]:
+    return [
+        f"{root}/{deploy}/{inner}"
+        for deploy, inners in _SKILL_DEPLOY.items()
+        for inner in inners
+    ]
+
+
 # Files that must exist on disk after init
 _EXPECTED_DEPLOYED_FILES = (
-    ["AGENTS.md", "CLAUDE.local.md", ".claude/agents/reviewer.md"]
-    + [f".claude/skills/{n}/{f}" for n in _SKILL_NAMES for f in _SKILL_INNER[n]]
-    + [f".cursor/skills/{n}/{f}" for n in _SKILL_NAMES for f in _SKILL_INNER[n]]
-    + [".github/copilot-instructions.md", ".github/agents/reviewer.agent.md"]
-    + [f".github/skills/{n}/{f}" for n in _SKILL_NAMES for f in _SKILL_INNER[n]]
+    ["AGENTS.md", "CLAUDE.local.md"]
+    + _WORKFLOW_UNIVERSALS
+    + _CLAUDE_AGENTS
+    + _skill_paths(".claude/skills")
+    + _skill_paths(".cursor/skills")
+    + [".github/copilot-instructions.md"]
+    + _COPILOT_AGENTS
+    + _skill_paths(".github/skills")
     + _MCP_FILES
 )
 
-# Entries that must appear in .gitignore
-_EXPECTED_GITIGNORE_ENTRIES = (
-    ["AGENTS.md", "CLAUDE.local.md", ".claude/agents/reviewer.md"]
-    + [f".claude/skills/{n}/{f}" for n in _SKILL_NAMES for f in _SKILL_INNER[n]]
-    + [f".cursor/skills/{n}/{f}" for n in _SKILL_NAMES for f in _SKILL_INNER[n]]
-    + [".github/copilot-instructions.md", ".github/agents/reviewer.agent.md"]
-    + [f".github/skills/{n}/{f}" for n in _SKILL_NAMES for f in _SKILL_INNER[n]]
-    + _MCP_FILES
-)
+# init gitignores everything it deploys plus the receipt; assert the deployed set.
+_EXPECTED_GITIGNORE_ENTRIES = _EXPECTED_DEPLOYED_FILES
 
 
 def test_init_creates_all_adapter_files() -> None:

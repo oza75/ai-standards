@@ -9,16 +9,57 @@ CONTENT_DIR = Path(__file__).parent.parent.parent / "content"
 LAYERS_DIR = Path(__file__).parent.parent.parent / "layers"
 MANIFEST_PATH = LAYERS_DIR / "manifest.json"
 
-SKILL_NAMES = [
-    "plan-task",
-    "implement-story",
+# Source path of each skill's SKILL.md, keyed by skill name. Base skills live
+# flat under content/skills/; workflow skills under content/<workflow>/skills/.
+SKILL_SOURCES: dict[str, Path] = {
+    # base skills
+    "read-docs": CONTENT_DIR / "skills" / "read-docs" / "SKILL.md",
+    "test-driven-development": (
+        CONTENT_DIR / "skills" / "test-driven-development" / "SKILL.md"
+    ),
+    "verification-before-completion": (
+        CONTENT_DIR / "skills" / "verification-before-completion" / "SKILL.md"
+    ),
+    "systematic-debugging": (
+        CONTENT_DIR / "skills" / "systematic-debugging" / "SKILL.md"
+    ),
+    # workflow-a skills
+    "plan-task": CONTENT_DIR / "workflow-a" / "skills" / "plan-task" / "SKILL.md",
+    "implement-story": (
+        CONTENT_DIR / "workflow-a" / "skills" / "implement-story" / "SKILL.md"
+    ),
+    "review": CONTENT_DIR / "workflow-a" / "skills" / "review" / "SKILL.md",
+    "reviewer-loop": (
+        CONTENT_DIR / "workflow-a" / "skills" / "reviewer-loop" / "SKILL.md"
+    ),
+    # workflow-b skills
+    "gather-knowledge": (
+        CONTENT_DIR / "workflow-b" / "skills" / "gather-knowledge" / "SKILL.md"
+    ),
+    "co-design": CONTENT_DIR / "workflow-b" / "skills" / "co-design" / "SKILL.md",
+    "implement-spec": (
+        CONTENT_DIR / "workflow-b" / "skills" / "implement-spec" / "SKILL.md"
+    ),
+}
+SKILL_NAMES = list(SKILL_SOURCES)
+
+# Skill names the workflow chooser in universal.md actually names.
+WORKFLOW_CHOOSER_SKILLS = [
     "read-docs",
-    "review",
     "test-driven-development",
-    "reviewer-loop",
     "verification-before-completion",
     "systematic-debugging",
+    "plan-task",
+    "implement-story",
+    "gather-knowledge",
+    "co-design",
+    "implement-spec",
 ]
+
+CLAUDE_REVIEWER = CONTENT_DIR / "workflow-a" / "agents" / "claude" / "reviewer.md"
+COPILOT_REVIEWER = (
+    CONTENT_DIR / "workflow-a" / "agents" / "copilot" / "reviewer.agent.md"
+)
 
 
 def _parse_frontmatter(path: Path) -> dict[str, Any]:
@@ -31,35 +72,45 @@ def _parse_frontmatter(path: Path) -> dict[str, Any]:
     return yaml.safe_load(parts[1]) or {}
 
 
-def test_all_six_skill_files_exist() -> None:
-    for name in SKILL_NAMES:
-        path = CONTENT_DIR / "skills" / name / "SKILL.md"
-        assert path.exists(), f"Missing: content/skills/{name}/SKILL.md"
+def _frontmatter_scalar(path: Path, key: str) -> str | None:
+    """Read a single top-level scalar (``name``/``description``) from frontmatter.
+
+    Unlike full YAML parsing, this tolerates prose values that contain a colon
+    (skill descriptions are freeform text, not YAML-constrained strings).
+    """
+    text = path.read_text(encoding="utf-8")
+    if not text.startswith("---"):
+        return None
+    block = text.split("---", 2)[1]
+    prefix = f"{key}:"
+    for line in block.splitlines():
+        if line.startswith(prefix):
+            return line[len(prefix) :].strip()
+    return None
+
+
+def test_all_skill_files_exist() -> None:
+    for name, path in SKILL_SOURCES.items():
+        assert path.exists(), f"Missing SKILL.md for skill {name!r}: {path}"
 
 
 def test_skill_name_matches_directory() -> None:
-    for name in SKILL_NAMES:
-        path = CONTENT_DIR / "skills" / name / "SKILL.md"
-        fm = _parse_frontmatter(path)
-        assert fm.get("name") == name, (
-            f"content/skills/{name}/SKILL.md: "
-            f"frontmatter name={fm.get('name')!r}, expected {name!r}"
-        )
+    for name, path in SKILL_SOURCES.items():
+        actual = _frontmatter_scalar(path, "name")
+        assert actual == name, f"{path}: frontmatter name={actual!r}, expected {name!r}"
 
 
 def test_skill_descriptions_present() -> None:
-    for name in SKILL_NAMES:
-        path = CONTENT_DIR / "skills" / name / "SKILL.md"
-        fm = _parse_frontmatter(path)
-        assert fm.get("description"), (
-            f"content/skills/{name}/SKILL.md missing non-empty description"
+    for _name, path in SKILL_SOURCES.items():
+        assert _frontmatter_scalar(path, "description"), (
+            f"{path} missing non-empty description"
         )
 
 
 def test_workflow_section_references_all_skill_names() -> None:
     universal = (LAYERS_DIR / "universal.md").read_text(encoding="utf-8")
     assert "## Workflow" in universal, "universal.md missing Workflow section"
-    for name in SKILL_NAMES:
+    for name in WORKFLOW_CHOOSER_SKILLS:
         assert name in universal, (
             f"Workflow section in universal.md does not reference skill {name!r}"
         )
@@ -85,14 +136,12 @@ def test_manifest_paths_match_actual_files() -> None:
 
 
 def test_reviewer_agent_tools_are_verified_list() -> None:
-    path = CONTENT_DIR / "copilot" / "agents" / "reviewer.agent.md"
-    fm = _parse_frontmatter(path)
+    fm = _parse_frontmatter(COPILOT_REVIEWER)
     assert fm.get("tools") == REVIEWER_AGENT_TOOLS
 
 
 def test_claude_reviewer_subagent_is_read_only_opus() -> None:
-    path = CONTENT_DIR / "claude" / "agents" / "reviewer.md"
-    fm = _parse_frontmatter(path)
+    fm = _parse_frontmatter(CLAUDE_REVIEWER)
     assert fm.get("name") == "reviewer"
     assert fm.get("model") == "claude-opus-4-8"
     tools = str(fm.get("tools", "")).lower()
@@ -100,8 +149,6 @@ def test_claude_reviewer_subagent_is_read_only_opus() -> None:
 
 
 def test_all_skill_files_are_utf8() -> None:
-    for name in SKILL_NAMES:
-        (CONTENT_DIR / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
-    (CONTENT_DIR / "copilot" / "agents" / "reviewer.agent.md").read_text(
-        encoding="utf-8"
-    )
+    for path in SKILL_SOURCES.values():
+        path.read_text(encoding="utf-8")
+    COPILOT_REVIEWER.read_text(encoding="utf-8")

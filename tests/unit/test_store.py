@@ -58,8 +58,8 @@ def test_assembles_python_layer() -> None:
 
 def test_get_content_returns_file_text() -> None:
     store, _ = _make_store(_full_store_files())
-    text = store.get_content("content/skills/plan-task/SKILL.md")
-    assert text == "content of content/skills/plan-task/SKILL.md"
+    text = store.get_content("content/skills/read-docs/SKILL.md")
+    assert text == "content of content/skills/read-docs/SKILL.md"
 
 
 def test_content_not_in_layer_dict() -> None:
@@ -72,16 +72,70 @@ def test_get_skills_returns_all_skills() -> None:
     store, _ = _make_store(_full_store_files())
     skills = store.get_skills()
     expected = {
-        "plan-task",
-        "implement-story",
+        # base skills — bare names
         "read-docs",
-        "review",
         "test-driven-development",
-        "reviewer-loop",
         "verification-before-completion",
         "systematic-debugging",
+        # workflow-a skills — namespaced
+        "workflow-a/plan-task",
+        "workflow-a/implement-story",
+        "workflow-a/review",
+        "workflow-a/reviewer-loop",
+        # workflow-b skills — namespaced
+        "workflow-b/gather-knowledge",
+        "workflow-b/co-design",
+        "workflow-b/implement-spec",
     }
     assert set(skills.keys()) == expected
+
+
+def test_get_skills_groups_base_flat_and_workflow_namespaced() -> None:
+    store, _ = _make_store(_full_store_files())
+    skills = store.get_skills()
+
+    # A base skill deploys under its bare name, no workflow prefix.
+    assert "read-docs" in skills
+    assert "SKILL.md" in skills["read-docs"]
+
+    # A workflow skill is namespaced by its workflow directory.
+    assert "workflow-a/plan-task" in skills
+    assert "plan-task" not in skills
+    # Its supporting files keep their relative structure under the skill dir.
+    assert "references/story-templates.md" in skills["workflow-a/plan-task"]
+
+    assert "workflow-b/gather-knowledge" in skills
+    assert "references/design-patterns.md" in skills["workflow-b/gather-knowledge"]
+
+
+def test_get_agents_namespaces_by_workflow() -> None:
+    store, _ = _make_store(_full_store_files())
+
+    claude = store.get_agents("claude")
+    assert set(claude.keys()) == {
+        "workflow-a/reviewer.md",
+        "workflow-b/conformance-reviewer.md",
+    }
+    assert claude["workflow-a/reviewer.md"] == (
+        "content of content/workflow-a/agents/claude/reviewer.md"
+    )
+
+    copilot = store.get_agents("copilot")
+    assert set(copilot.keys()) == {
+        "workflow-a/reviewer.agent.md",
+        "workflow-b/conformance-reviewer.agent.md",
+    }
+    assert copilot["workflow-a/reviewer.agent.md"] == (
+        "content of content/workflow-a/agents/copilot/reviewer.agent.md"
+    )
+
+
+def test_get_workflow_universals_returns_both() -> None:
+    store, _ = _make_store(_full_store_files())
+    universals = store.get_workflow_universals()
+    assert set(universals.keys()) == {"workflow-a", "workflow-b"}
+    assert universals["workflow-a"] == "content of content/workflow-a/universal.md"
+    assert universals["workflow-b"] == "content of content/workflow-b/universal.md"
 
 
 def test_get_skills_each_skill_has_skill_md() -> None:
