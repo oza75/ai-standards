@@ -21,7 +21,7 @@ def test_default_deployed_contains_old_flat_skill_paths() -> None:
 def test_write_load_roundtrip() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         project_dir = Path(tmp)
-        files = ["AGENTS.md", ".claude/skills/workflow-a/plan-task/SKILL.md"]
+        files = ["AGENTS.md", ".claude/skills/workflow-a-plan-task/SKILL.md"]
 
         receipt.write_deployed(project_dir, "abc123", files)
 
@@ -70,7 +70,7 @@ def test_reconcile_removes_stale_prunes_dir_and_spares_user_file() -> None:
         ]
         current = [
             "AGENTS.md",
-            ".claude/skills/workflow-a/plan-task/SKILL.md",
+            ".claude/skills/workflow-a-plan-task/SKILL.md",
         ]
 
         removed = receipt.reconcile(project_dir, previous, current)

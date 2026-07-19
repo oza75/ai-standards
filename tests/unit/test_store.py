@@ -77,15 +77,15 @@ def test_get_skills_returns_all_skills() -> None:
         "test-driven-development",
         "verification-before-completion",
         "systematic-debugging",
-        # workflow-a skills — namespaced
-        "workflow-a/plan-task",
-        "workflow-a/implement-story",
-        "workflow-a/review",
-        "workflow-a/reviewer-loop",
-        # workflow-b skills — namespaced
-        "workflow-b/gather-knowledge",
-        "workflow-b/co-design",
-        "workflow-b/implement-spec",
+        # workflow-a skills — namespaced flat (hyphen, not nested)
+        "workflow-a-plan-task",
+        "workflow-a-implement-story",
+        "workflow-a-review",
+        "workflow-a-reviewer-loop",
+        # workflow-b skills — namespaced flat
+        "workflow-b-gather-knowledge",
+        "workflow-b-co-design",
+        "workflow-b-implement-spec",
     }
     assert set(skills.keys()) == expected
 
@@ -98,14 +98,14 @@ def test_get_skills_groups_base_flat_and_workflow_namespaced() -> None:
     assert "read-docs" in skills
     assert "SKILL.md" in skills["read-docs"]
 
-    # A workflow skill is namespaced by its workflow directory.
-    assert "workflow-a/plan-task" in skills
+    # A workflow skill is namespaced flat (hyphen) so it stays one level deep.
+    assert "workflow-a-plan-task" in skills
     assert "plan-task" not in skills
     # Its supporting files keep their relative structure under the skill dir.
-    assert "references/story-templates.md" in skills["workflow-a/plan-task"]
+    assert "references/story-templates.md" in skills["workflow-a-plan-task"]
 
-    assert "workflow-b/gather-knowledge" in skills
-    assert "references/design-patterns.md" in skills["workflow-b/gather-knowledge"]
+    assert "workflow-b-gather-knowledge" in skills
+    assert "references/design-patterns.md" in skills["workflow-b-gather-knowledge"]
 
 
 def test_get_agents_namespaces_by_workflow() -> None:

@@ -7,7 +7,8 @@ class CursorAdapter:
     """Deploys Cursor's native files.
 
     Skills deploy under `.cursor/skills/<name>/`, namespaced by workflow the same
-    way as Claude Code (`workflow-b/<name>`) with base skills flat. Cursor reads
+    way as Claude Code (flat hyphenated `workflow-b-<name>`) with base skills
+    flat. Cursor reads
     the root standards from `AGENTS.md` (written by SharedAdapter), so only the
     language rule and the MCP config are Cursor-specific here.
     """

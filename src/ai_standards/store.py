@@ -77,10 +77,12 @@ class CanonicalStore:
         `deploy_name` is the directory the skill deploys into, which mirrors the
         two-workflow split. A **base** skill (`content/skills/<name>/`) keeps its
         bare name — `read-docs`. A **workflow** skill
-        (`content/<workflow>/skills/<name>/`) is namespaced by its workflow —
-        `workflow-a/plan-task`, `workflow-b/gather-knowledge`. The inner key is
-        the path relative to the skill directory, so supporting files (e.g.
-        `references/…`) keep their structure.
+        (`content/<workflow>/skills/<name>/`) is namespaced by its workflow with a
+        hyphen — `workflow-a-plan-task`, `workflow-b-gather-knowledge`. It must be
+        a *flat* directory name: Claude Code only discovers skills one level under
+        `.claude/skills/`, so a nested `workflow-a/plan-task/` folder would be
+        invisible. The inner key is the path relative to the skill directory, so
+        supporting files (e.g. `references/…`) keep their structure.
         """
         result: dict[str, dict[str, str]] = {}
         for rel in self._manifest.files:
@@ -96,7 +98,7 @@ class CanonicalStore:
                 and parts[1] in _WORKFLOWS
                 and parts[2] == "skills"
             ):
-                deploy_name = f"{parts[1]}/{parts[3]}"
+                deploy_name = f"{parts[1]}-{parts[3]}"
                 inner = "/".join(parts[4:])
             if deploy_name is not None and inner:
                 result.setdefault(deploy_name, {})[inner] = (self._dir / rel).read_text(

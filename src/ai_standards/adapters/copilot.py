@@ -12,9 +12,10 @@ class CopilotAdapter:
     """Deploys GitHub Copilot's native files.
 
     `copilot-instructions.md` carries the root universal. Skills deploy under
-    `.github/skills/<name>/` and agents under `.github/agents/<rel>` — both
-    namespaced by workflow the same way as the other tools (`workflow-b/<name>`),
-    base skills flat.
+    `.github/skills/<name>/` with a flat hyphenated workflow name
+    (`workflow-b-<name>`), matching the other tools; agents deploy under
+    `.github/agents/<rel>` nested by workflow (`workflow-b/<name>`). Base skills
+    flat.
     """
 
     @staticmethod
