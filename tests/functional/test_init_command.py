@@ -26,7 +26,8 @@ def _skill_deploy_map() -> dict[str, list[str]]:
     """{deploy_name: [inner path, ...]} mirroring how the store groups skills.
 
     Base skills (content/skills/<name>/…) keep their bare name; workflow skills
-    (content/<workflow>/skills/<name>/…) are namespaced as ``<workflow>/<name>``.
+    (content/<workflow>/skills/<name>/…) are namespaced flat as
+    ``<workflow>-<name>`` (hyphen, one level deep so Claude Code discovers them).
     """
     result: dict[str, list[str]] = {}
     for rel in _manifest_files():
@@ -39,7 +40,7 @@ def _skill_deploy_map() -> dict[str, list[str]]:
             and parts[1] in _WORKFLOWS
             and parts[2] == "skills"
         ):
-            deploy, inner = f"{parts[1]}/{parts[3]}", "/".join(parts[4:])
+            deploy, inner = f"{parts[1]}-{parts[3]}", "/".join(parts[4:])
         else:
             continue
         result.setdefault(deploy, []).append(inner)
@@ -97,6 +98,7 @@ def test_init_creates_all_adapter_files() -> None:
 
 
 def test_init_gitignores_all_files() -> None:
+    # No .git → falls back to the tracked .gitignore.
     with tempfile.TemporaryDirectory() as tmp:
         project_dir = Path(tmp)
 
@@ -105,6 +107,46 @@ def test_init_gitignores_all_files() -> None:
         gitignore = (project_dir / ".gitignore").read_text(encoding="utf-8")
         for entry in _EXPECTED_GITIGNORE_ENTRIES:
             assert entry in gitignore, f".gitignore missing: {entry}"
+
+
+def test_init_uses_git_info_exclude_in_a_repo() -> None:
+    # In a git repo the ignore block goes to the local, uncommitted
+    # .git/info/exclude and leaves the tracked .gitignore untouched.
+    with tempfile.TemporaryDirectory() as tmp:
+        project_dir = Path(tmp)
+        (project_dir / ".git").mkdir()
+
+        run(project_dir, STORE_DIR, MANIFEST_PATH, set())
+
+        exclude = (project_dir / ".git" / "info" / "exclude").read_text(
+            encoding="utf-8"
+        )
+        for entry in _EXPECTED_GITIGNORE_ENTRIES:
+            assert entry in exclude, f".git/info/exclude missing: {entry}"
+        assert ".ai-standards/deployed.json" in exclude
+        assert not (project_dir / ".gitignore").exists()
+
+
+def test_init_sweeps_stale_block_from_tracked_gitignore() -> None:
+    # A project deployed by a pre-exclude version has the managed block in its
+    # tracked .gitignore; init in a repo moves it to exclude and cleans the old.
+    with tempfile.TemporaryDirectory() as tmp:
+        project_dir = Path(tmp)
+        (project_dir / ".git").mkdir()
+        (project_dir / ".gitignore").write_text(
+            "# BEGIN ai-standards\nCLAUDE.local.md\n# END ai-standards\n*.pyc\n",
+            encoding="utf-8",
+        )
+
+        run(project_dir, STORE_DIR, MANIFEST_PATH, set())
+
+        gitignore = (project_dir / ".gitignore").read_text(encoding="utf-8")
+        assert "# BEGIN ai-standards" not in gitignore
+        assert "*.pyc" in gitignore  # unrelated entries are preserved
+        exclude = (project_dir / ".git" / "info" / "exclude").read_text(
+            encoding="utf-8"
+        )
+        assert "CLAUDE.local.md" in exclude
 
 
 def test_init_python_flag_forces_python_layer() -> None:

@@ -8,12 +8,15 @@ class ClaudeCodeAdapter:
 
     Claude Code reads `CLAUDE.local.md` (gitignored personal layer), Skills under
     `.claude/skills/<name>/SKILL.md`, and subagents under `.claude/agents/<name>.md`.
-    Skills and agents are deployed **namespaced by workflow** — a workflow skill
-    lands at `.claude/skills/workflow-b/<name>/` (invoked as
-    `/workflow-b:<name>`) and a workflow agent at `.claude/agents/workflow-a/<name>.md`;
-    base skills stay flat. Claude Code does not read `AGENTS.md` natively, so the
-    universal layer is pulled in via the `@AGENTS.md` import on the first line of
-    CLAUDE.local.md. `AGENTS.md` itself is written by SharedAdapter.
+    Workflow skills are namespaced with a **flat** hyphenated name — a workflow
+    skill lands at `.claude/skills/workflow-b-<name>/` (invoked
+    `/workflow-b-<name>`); Claude Code only discovers skills one level deep, so a
+    nested group folder would be invisible. Agents, by contrast, are discovered
+    recursively, so a workflow agent nests at `.claude/agents/workflow-a/<name>.md`
+    (identified by its `name:` frontmatter, not its path). Base skills stay flat.
+    Claude Code does not read `AGENTS.md` natively, so the universal layer is
+    pulled in via the `@AGENTS.md` import on the first line of CLAUDE.local.md.
+    `AGENTS.md` itself is written by SharedAdapter.
     """
 
     @staticmethod

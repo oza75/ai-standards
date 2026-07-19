@@ -23,7 +23,17 @@ def run(
     languages = sync_cmd.resolve_languages(project_dir, flags)
     written = sync_cmd.deploy(project_dir, store, languages)
 
-    # Gitignore everything the tool deploys, plus its receipt.
-    GitignoreManager.add_paths(
-        project_dir / ".gitignore", written + [receipt.RECEIPT_REL]
-    )
+    # Ignore everything the tool deploys, plus its receipt. These are personal
+    # standards, not team config, so prefer `.git/info/exclude` — git's local,
+    # never-committed ignore file — to keep the shared, tracked `.gitignore`
+    # clean. Fall back to `.gitignore` when there's no git repo to hold it.
+    paths = written + [receipt.RECEIPT_REL]
+    git_dir = project_dir / ".git"
+    if git_dir.is_dir():
+        target = git_dir / "info" / "exclude"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # Sweep away a stale block a pre-exclude version left in the tracked file.
+        GitignoreManager.remove_block(project_dir / ".gitignore")
+    else:
+        target = project_dir / ".gitignore"
+    GitignoreManager.add_paths(target, paths)

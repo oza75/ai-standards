@@ -59,16 +59,17 @@ def test_sync_migrates_old_flat_layout_and_writes_receipt() -> None:
 
         run(project_dir, STORE_DIR, MANIFEST_PATH)
 
-        # The old flat path is gone; the new workflow-namespaced path is deployed.
+        # The old flat path is gone; the new flat workflow-namespaced path is
+        # deployed (hyphenated, one level deep so Claude Code discovers it).
         assert not old_flat.exists()
         assert (
-            project_dir / ".claude" / "skills" / "workflow-a" / "plan-task" / "SKILL.md"
+            project_dir / ".claude" / "skills" / "workflow-a-plan-task" / "SKILL.md"
         ).exists()
 
         # A receipt now records what was deployed.
         assert (project_dir / receipt.RECEIPT_REL).exists()
         recorded = receipt.load_deployed(project_dir)
-        assert ".claude/skills/workflow-a/plan-task/SKILL.md" in recorded
+        assert ".claude/skills/workflow-a-plan-task/SKILL.md" in recorded
         assert ".claude/skills/plan-task/SKILL.md" not in recorded
 
 
